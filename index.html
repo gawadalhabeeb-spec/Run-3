@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الجري</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09111e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#09111e;--bg2:#101c31;--card:#13213a;--line:#233556;--text:#eef2fb;--muted:#9aa9c6;--gold:#d9b36a;--y:#f5c518;--r:#e5483b;--blue:#3ea6ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:"Cairo",system-ui,Tahoma,sans-serif;overflow:hidden}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top,0)}
+.scr.on{display:flex}
+small{color:var(--muted)}
+.hint{color:var(--muted);font-size:.85rem;margin:6px 0}
+/* splash */
+#splash{align-items:center;justify-content:center;text-align:center}
+#splash img{width:min(88vw,440px);-webkit-mask-image:radial-gradient(ellipse at center,#000 52%,transparent 72%);mask-image:radial-gradient(ellipse at center,#000 52%,transparent 72%);animation:in 1.6s ease both}
+#splash p{color:var(--muted);font-size:.85rem;animation:in 2.4s ease both}
+@keyframes in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+/* hero */
+.hero{position:relative;height:34vh;min-height:210px;overflow:hidden;flex:none;background:#0a1030}
+.hero.mini{height:200px;min-height:0;border-radius:16px;margin-bottom:12px}
+.hero>svg,.hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hero>img.hero-photo{object-position:center 42%;}
+.hero:before,.hero:after{content:"";position:absolute;left:0;right:0;height:7%;background:#000;z-index:3}
+.hero:before{top:0}.hero:after{bottom:0}
+.hero .vig{position:absolute;inset:0;z-index:2;background:radial-gradient(ellipse at 50% 55%,transparent 45%,rgba(0,0,0,.6)),linear-gradient(transparent 62%,var(--bg))}
+.hero.mini .vig{background:radial-gradient(ellipse at 50% 55%,transparent 45%,rgba(0,0,0,.6))}
+.hero .grain{position:absolute;inset:0;z-index:2;opacity:.16;mix-blend-mode:overlay;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>")}
+.ttl{position:absolute;z-index:4;right:18px;bottom:17%;margin:0;font-size:2.4rem;font-weight:800;line-height:1;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+.ttl small{display:block;font-size:.8rem;font-weight:400;color:#e8dcc0;margin-top:4px}
+.pet{position:absolute;top:-10px;z-index:2;width:8px;height:6px;border-radius:80% 0 80% 0;background:#ffc2d1;opacity:.8;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(-90px,320px) rotate(400deg)}}
+.run{animation:bob 1.1s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-3px)}}
+.spd{animation:spd 1.4s linear infinite}
+@keyframes spd{from{transform:translateX(30px);opacity:0}30%{opacity:1}to{transform:translateX(-30px);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+/* onboarding */
+.obwrap{flex:1;overflow:auto;padding:6px 20px calc(env(safe-area-inset-bottom,0) + 16px);display:flex;flex-direction:column}
+#dots{display:flex;gap:6px;margin:4px 0 12px}
+#dots i{height:4px;flex:1;border-radius:2px;background:var(--line)}#dots i.on{background:var(--gold)}
+#obBody{flex:1}
+h2{font-size:1.3rem;margin:0 0 14px;line-height:1.4}
+h3{margin:0 0 10px;font-size:1.05rem}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px 10px;font-size:1.15rem;font-weight:600;cursor:pointer}
+.opt small{display:block;font-size:.72rem;font-weight:400}
+.opt.sel{border-color:var(--gold);background:#1c2c4a;color:var(--gold)}
+input[type=time],input[type=text],input[type=password],input[type=number],select{width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:1.05rem;margin:6px 0 12px}
+input[type=range]{width:100%;accent-color:var(--gold);margin:14px 0}
+.big{font-size:2rem;font-weight:800;color:var(--gold);text-align:center}
+.tip{display:flex;gap:10px;align-items:flex-start;background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:.92rem;line-height:1.5}
+.tip input{margin-top:5px;accent-color:var(--gold);width:18px;height:18px;flex:none}
+.pillars{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pillars span{background:#1c2c4a;color:var(--gold);border-radius:20px;padding:3px 12px;font-size:.8rem}
+.nav{display:flex;gap:10px;margin-top:14px}
+.btn{flex:1;border:0;border-radius:14px;padding:13px;font-weight:600;background:var(--gold);color:#09111e;cursor:pointer}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--text)}
+.btn.y{background:var(--y);color:#201a00}.btn.r{background:var(--r);color:#fff}
+.lnk{background:none;border:0;color:var(--muted);padding:10px;width:100%;cursor:pointer}
+/* app shell */
+#tabs{flex:1;position:relative;min-height:0}
+.tab{position:absolute;inset:0;display:none;overflow:auto;padding:12px 14px 20px}
+.tab.on{display:block}
+#mapTab{padding:0;overflow:hidden}
+#map{position:absolute;inset:0;z-index:0}
+#bar{display:flex;flex:none;background:var(--bg2);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+#bar button{flex:1;min-width:0;background:none;border:0;padding:8px 1px 6px;color:var(--muted);font-size:.68rem;cursor:pointer}
+#bar button.on{color:var(--gold)}
+#bar svg{display:block;margin:0 auto 2px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+/* map tab */
+.sbox{position:absolute;z-index:1000;top:10px;right:10px;left:10px;max-width:520px;margin:0 auto}
+.sbar{display:flex;background:var(--bg2);border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.5);overflow:hidden}
+.sbar input{flex:1;border:0;background:transparent;padding:12px 14px;margin:0;border-radius:0;min-width:0;outline:none}
+.sbar button{border:0;background:var(--gold);color:#09111e;padding:0 16px;font-weight:600}
+#sres{background:var(--bg2);margin-top:6px;border-radius:12px;max-height:38vh;overflow:auto;display:none;box-shadow:0 2px 12px rgba(0,0,0,.5)}
+#sres div{padding:11px 14px;border-bottom:1px solid var(--line);font-size:.9rem}
+.sheet{position:absolute;z-index:1000;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--bg2);border-radius:18px 18px 0 0;box-shadow:0 -3px 16px rgba(0,0,0,.5);padding:8px 14px 12px}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 8px;cursor:pointer}
+.modes{display:flex;gap:6px;margin-bottom:8px}
+.modes button{flex:1;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:7px;font-size:.88rem}
+.modes button.on{border-color:var(--gold);color:var(--gold)}
+#tot{font-size:1.9rem;font-weight:800;color:var(--gold);line-height:1.2}
+#note{display:block;font-size:.8rem;color:var(--muted);min-height:1.2em}
+#legs{max-height:96px;overflow:auto;margin:6px 0}
+#legs div{display:flex;justify-content:space-between;padding:5px 2px;border-bottom:1px solid var(--line);font-size:.9rem}
+.row{display:flex;gap:6px}
+.row button{flex:1;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:9px 4px;font-size:.85rem;cursor:pointer}
+.row .main{background:var(--gold);border-color:var(--gold);color:#09111e;font-weight:600}
+.sheet.min #legs,.sheet.min .row{display:none}
+.mk{width:28px;height:28px;border-radius:50%;background:var(--gold);color:#09111e;font-weight:800;font-size:13px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.6)}
+.leaflet-top.leaflet-right{top:62px}
+/* tracking */
+.goal{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.goal strong{font-size:2.6rem;font-weight:800;color:var(--gold);line-height:1}
+.pill{display:inline-block;padding:3px 12px;border-radius:20px;background:var(--line);font-size:.82rem}
+.pill.y{background:var(--y);color:#201a00}.pill.r{background:var(--r);color:#fff}
+.ctr{display:flex;align-items:center;gap:6px}
+.ctr button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg2);font-size:1.2rem}
+.chead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.chead button{background:var(--bg2);border:1px solid var(--line);border-radius:10px;width:36px;height:34px;font-size:1.1rem}
+#grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+#grid b{font-size:.7rem;color:var(--muted);font-weight:400;padding-bottom:2px}
+.d{aspect-ratio:1;border:0;border-radius:10px;background:var(--bg2);font-size:.95rem;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;cursor:pointer}
+.d small{font-size:.58rem;color:inherit;opacity:.8}
+.d.y{background:var(--y);color:#201a00;font-weight:700}
+.d.r{background:var(--r);color:#fff;font-weight:700}
+.d.f{opacity:.35;pointer-events:none}
+.d.t{outline:2px solid #fff;outline-offset:1px}
+.leg{display:flex;gap:14px;font-size:.8rem;color:var(--muted);margin-top:10px}
+.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-left:5px;vertical-align:-1px}
+#runp{text-align:center;border-color:var(--gold)}
+.rg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px}
+.rg b{display:block;font-size:1.5rem;color:var(--gold)}
+/* settings */
+.who{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.av{width:46px;height:46px;border-radius:50%;background:var(--gold);color:#09111e;font-weight:800;font-size:1.3rem;display:grid;place-items:center}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.stats div{background:var(--bg2);border-radius:12px;padding:10px 6px;text-align:center}
+.stats b{display:block;font-size:1.15rem;color:var(--gold)}
+.stats small{font-size:.72rem}
+label{display:block;font-size:.9rem;color:var(--muted)}
+.sw{display:flex;align-items:center;gap:10px;color:var(--text);margin-bottom:10px}
+.sw input{width:20px;height:20px;accent-color:var(--gold)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns .btn{flex:1 1 45%;font-size:.88rem;padding:10px}
+/* modal & toast */
+.modal{position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.65);display:none;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.mbox{background:var(--bg2);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom,0) + 14px)}
+.mbox .row{margin-bottom:6px}.mbox .btn{flex:1}
+#toast{position:fixed;z-index:6000;left:50%;bottom:90px;transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:9px 16px;border-radius:12px;font-size:.88rem;display:none;max-width:88vw;text-align:center}
+
+/* Aljary Pro additions */
+.pro-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 12px}
+.pro-head h2{margin:0}
+.pro-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pro-stat{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+.pro-stat b{display:block;color:var(--gold);font-size:1.45rem;overflow-wrap:anywhere}
+.pro-stat small{font-size:.75rem}
+.pro-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.pro-card h3{margin:0 0 9px}
+.pro-muted{color:var(--muted);font-size:.85rem;line-height:1.6}
+.pro-chip{display:inline-flex;align-items:center;border-radius:20px;padding:4px 10px;background:#1c2c4a;color:var(--gold);font-size:.78rem;margin:2px}
+.pro-progress{height:9px;background:var(--line);border-radius:20px;overflow:hidden;margin:8px 0}
+.pro-progress i{display:block;height:100%;background:linear-gradient(90deg,#21c55d,#a3e635);border-radius:20px}
+.pro-ach{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.pro-ach:last-child{border:0}
+.pro-medal{width:44px;height:44px;border-radius:14px;background:#1c2c4a;display:grid;place-items:center;font-size:1.4rem;flex:none}
+.pro-ach.locked{opacity:.42}
+.pro-ach b{display:block}
+.pro-btn{background:var(--bg2);border:1px solid var(--line);border-radius:11px;color:var(--text);padding:9px 12px}
+.pro-btn.primary{background:var(--gold);color:#09111e;border-color:var(--gold);font-weight:700}
+.pro-chart{display:flex;align-items:end;gap:7px;height:118px;padding:10px 2px 0}
+.pro-bar{flex:1;min-width:0;background:linear-gradient(180deg,#b6e85b,#299b48);border-radius:7px 7px 2px 2px;position:relative}
+.pro-bar small{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);font-size:.65rem;white-space:nowrap}
+.pro-empty{padding:18px;text-align:center;color:var(--muted);font-size:.9rem}
+.lang-toggle{display:flex;gap:8px}
+.lang-toggle button{flex:1}
+html[dir="ltr"] body{text-align:left}
+html[dir="ltr"] .ttl{left:18px;right:auto}
+html[dir="ltr"] .who{flex-direction:row}
+@media(max-width:390px){#bar button{font-size:.61rem}#bar svg{width:20px;height:20px}}
+
+</style>
+</head>
+<body>
+
+<div id="splash" class="scr on"><img src="logo.jpg" alt="Horizon Myth Studios"><p>اضغط للمتابعة</p></div>
+
+<div id="onb" class="scr">
+  <div class="hero"><h1 class="ttl">الجري<small>اركض نحو أفضل نسخة منك</small></h1></div>
+  <div class="obwrap">
+    <div id="dots"></div><div id="obBody"></div>
+    <div class="nav"><button class="btn ghost" id="prev">السابق</button><button class="btn" id="next">التالي</button></div>
+  </div>
+</div>
+
+<div id="login" class="scr">
+  <div class="hero"><h1 class="ttl">أهلاً بعودتك<small>سجّل الدخول لمتابعة تقدمك</small></h1></div>
+  <div class="obwrap">
+    <label>الحساب<select id="lu"></select></label>
+    <label>الرمز السري<input id="lp" type="password" inputmode="numeric" maxlength="8" placeholder="اتركه فارغاً لحساب الضيف"></label>
+    <button class="btn" id="lg">دخول</button>
+    <button class="lnk" id="lnew">إنشاء حساب جديد</button>
+  </div>
+</div>
+
+<div id="app" class="scr">
+  <div id="tabs">
+    <section class="tab" id="mapTab">
+      <div id="map"></div>
+      <div class="sbox"><div class="sbar"><input id="q" type="search" placeholder="ابحث عن مكان لإضافته كنقطة" enterkeyhint="search"><button id="go">بحث</button></div><div id="sres"></div></div>
+      <div class="sheet" id="sheet">
+        <div class="grab" id="grab"></div>
+        <div class="modes"><button data-m="line">مستقيم</button><button data-m="foot" class="on">جري / مشي</button><button data-m="car">سيارة</button></div>
+        <small>المسافة الكلية (<span id="cnt">0</span> نقطة)</small>
+        <div id="tot">0 كم</div><span id="note"></span>
+        <div id="legs"></div>
+        <div class="row"><button id="undo">تراجع</button><button id="clr">مسح</button><button id="me">موقعي</button><button id="setg" class="main">هدفاً لليوم</button></div>
+      </div>
+    </section>
+
+    <section class="tab" id="trkTab">
+      <div class="hero mini"></div>
+      <div class="card goal">
+        <div><small>هدف اليوم (كم)</small><br><strong id="gv">0</strong></div>
+        <div style="text-align:left"><div class="ctr"><button id="gm">−</button><button id="gp">+</button></div><div id="gs" style="margin-top:8px"></div></div>
+      </div>
+      <div class="card" style="display:flex;gap:8px"><button class="btn" id="logT">سجّل اليوم</button><button class="btn ghost" id="runB">ابدأ الجري (GPS)</button></div>
+      <div class="card" id="runp" hidden>
+        <small>جارٍ التتبع... أبقِ الشاشة مفتوحة</small>
+        <div class="rg"><div><b id="rt1">00:00</b><small>الوقت</small></div><div><b id="rd">0</b><small>كم</small></div><div><b id="rp">--</b><small>دقيقة/كم</small></div></div>
+        <button class="btn r" id="runS" style="width:100%">إنهاء وحفظ</button>
+      </div>
+      <div class="card">
+        <div class="chead"><button id="cn">›</button><b id="cm"></b><button id="cp">‹</button></div>
+        <div id="grid"></div>
+        <div class="leg"><span><i style="background:var(--y)"></i>أنجزت</span><span><i style="background:var(--r)"></i>لم أنجز</span><span id="cs" style="margin-right:auto"></span></div>
+      </div>
+      <div class="pro-card" id="advancedStats"></div>
+      <div class="card" style="text-align:center"><small>السلسلة الحالية</small><div class="big" id="strk">0</div><small>يوم متتالٍ</small></div>
+    </section>
+
+    <section class="tab" id="coachTab"><div id="coachBody"></div></section>
+    <section class="tab" id="achTab"><div id="achBody"></div></section>
+    <section class="tab" id="setTab"><div id="setBody"></div></section>
+  </div>
+  <nav id="bar">
+    <button data-n="0"><svg viewBox="0 0 24 24"><path d="M5 19a2 2 0 100-4 2 2 0 000 4zM19 9a2 2 0 100-4 2 2 0 000 4zM7 17h7a3 3 0 000-6h-4a3 3 0 010-6h5"/></svg><span data-ar="قياس المسافة" data-en="Route">قياس المسافة</span></button>
+    <button data-n="1"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span data-ar="التتبع" data-en="Progress">التتبع</span></button>
+    <button data-n="2"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-ar="المدرب" data-en="Coach">المدرب</span></button>
+    <button data-n="3"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10l-1 8H8L7 4zM7 7H4v2a4 4 0 004 4M17 7h3v2a4 4 0 01-4 4"/></svg><span data-ar="الإنجازات" data-en="Awards">الإنجازات</span></button>
+    <button data-n="4"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-ar="الإعدادات" data-en="Settings">الإعدادات</span></button>
+  </nav>
+</div>
+
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+<div id="toast"></div>
+<input type="file" id="file" accept="application/json" hidden>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[].slice.call(document.querySelectorAll(s));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const MONTHS=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+const TIPS=['سخّن 5 إلى 10 دقائق قبل كل جري.','زِد المسافة تدريجياً، وبما لا يتجاوز 10% في الأسبوع.','اختر حذاء جري مناسباً لقدمك واستبدله كل 600–800 كم.','اشرب الماء قبل الجري وأثناءه وبعده.','نم 7 إلى 8 ساعات ليتعافى جسمك.','تنفّس بانتظام: شهيق بالأنف وزفير بالفم.','تناول كربوهيدرات قبل الجري وبروتيناً بعده.','خصّص يوماً أو يومين للراحة أسبوعياً.','أنهِ الجري بتبريد وتمارين إطالة.','الاستمرار أهم من السرعة: اجرِ ببطء ولكن كل يوم.'];
+let DB=JSON.parse(localStorage.getItem('aj_db')||'null')||{users:{},session:null},U=null;
+let LANG=localStorage.getItem('aj_lang')||'ar';
+const tr=(ar,en)=>LANG==='ar'?ar:en;
+function applyLanguage(){
+  document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-ar][data-en]').forEach(e=>e.textContent=LANG==='ar'?e.dataset.ar:e.dataset.en);
+  const map={
+    'الجري':'Running','اركض نحو أفضل نسخة منك':'Run toward your best self',
+    'أهلاً بعودتك':'Welcome back','سجّل الدخول لمتابعة تقدمك':'Sign in to continue',
+    'قياس المسافة':'Route','التتبع':'Progress','الإعدادات':'Settings',
+    'هدف اليوم (كم)':'Today\'s goal (km)','سجّل اليوم':'Log today','ابدأ الجري (GPS)':'Start run (GPS)',
+    'السلسلة الحالية':'Current streak','يوم متتالٍ':'consecutive days',
+    'أقصى مسافة أجريها يومياً':'Maximum daily distance','هدف اليوم (كم)':'Today\'s goal (km)',
+    'تفضيلاتي':'Preferences','إنجازاتك':'Your achievements','نصائح ألتزم بها':'Tips I follow',
+    'النسخ الاحتياطي':'Backup','تصدير بياناتي':'Export my data','استيراد نسخة':'Import backup',
+    'تسجيل الخروج':'Log out','حساب ضيف':'Guest account','حساب محمي برمز':'PIN-protected account',
+    'اسمك':'Your name','رمز سري (4 إلى 8 أرقام)':'PIN (4 to 8 digits)',
+    'التالي':'Next','السابق':'Back','دخول':'Sign in','إنشاء حساب جديد':'Create a new account',
+    'المتابعة كضيف (بدون رمز)':'Continue as guest (no PIN)'
+  };
+  const more={
+    'ابحث عن مكان لإضافته كنقطة':'Search for a place to add as a point','بحث':'Search','مستقيم':'Straight line','جري / مشي':'Run / Walk','سيارة':'Car',
+    'المسافة الكلية':'Total distance','نقطة':'points','تراجع':'Undo','مسح':'Clear','موقعي':'My location','هدفاً لليوم':'Set as today\'s goal',
+    'جارٍ التتبع... أبقِ الشاشة مفتوحة':'Tracking… Keep the screen open','الوقت':'Time','كم':'km','دقيقة/كم':'min/km','إنهاء وحفظ':'Finish & save',
+    'أسرع':'Fastest','أبطأ':'Slowest','اليوم':'Today','لم تُسجَّل بعد':'Not logged yet','أنجزت':'Completed','لم تنجز':'Not completed',
+    'سجّل اليوم':'Log today','ابدأ الجري (GPS)':'Start run (GPS)','هدف اليوم (كم)':'Today\'s goal (km)',
+    'أقصى مسافة أجريها يومياً':'Maximum daily distance','مدة الجري يومياً:':'Daily running duration:',
+    'تذكير يومي':'Daily reminder','وقت التذكير':'Reminder time','السماح بالتنبيهات':'Allow notifications',
+    'أضِف التذكير لتقويم هاتفي':'Add reminder to my phone calendar','التنبيهات:':'Notifications:',
+    'آخر أسبوع':'Last week','آخر شهر':'Last month','آخر سنة':'Last year','أقصى أيام متتالية':'Longest streak',
+    'مجموع الأيام المنجزة':'Total completed days','نصائح ألتزم بها':'Tips I follow',
+    'حذف كل سجلاتي':'Delete all my records','حذف كل أيام التتبع؟ لا يمكن التراجع.':'Delete all tracking days? This cannot be undone.',
+    'اسمح باستخدام الموقع':'Allow location access','الموقع غير مدعوم':'Location is not supported',
+    'المتابعة كضيف (بدون رمز)':'Continue as guest (no PIN)','إنشاء الحساب وبدء الرحلة':'Create account and start',
+    'ما أقصى مسافة تجريها يومياً؟':'What is the maximum distance you run per day?',
+    'أي ساعة تفضّل أن نذكّرك فيها بالتمرين؟':'When would you like your workout reminder?',
+    'كم يستغرق الجري منك يومياً؟':'How long do you run each day?','أهم النصائح التي يجب اتباعها':'Important tips to follow',
+    'احفظ تقدمك بحساب':'Save your progress with an account'
+  };
+  Object.assign(map,more);
+  const dict=LANG==='ar'?Object.fromEntries(Object.entries(map).map(([a,b])=>[b,a])):map;
+  const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  let n;while(n=walk.nextNode()){const v=n.nodeValue.trim();if(dict[v])n.nodeValue=n.nodeValue.replace(v,dict[v]);}
+  document.querySelectorAll('input[placeholder]').forEach(e=>{if(e.placeholder==='اتركه فارغاً لحساب الضيف')e.placeholder=tr('اتركه فارغاً لحساب الضيف','Leave blank for guest account')});
+}
+
+const save=()=>{try{localStorage.setItem('aj_db',JSON.stringify(DB))}catch(e){}};
+const dk=d=>d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+const pd=s=>{const p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])};
+const km=n=>String(Math.round(n*100)/100);
+const fm=m=>m<60?m+' دقيقة':Math.floor(m/60)+' ساعة'+(m%60?' و'+m%60+' دقيقة':'');
+const show=id=>$$('.scr').forEach(s=>s.classList.toggle('on',s.id==id));
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('aj:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function hav(a,b){const r=Math.PI/180,x=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;return 12742000*Math.asin(Math.sqrt(x))}
+
+/* ---------- photographic hero ---------- */
+$$('.hero').forEach(h=>{
+  const img=document.createElement('img');
+  img.src='hero.jpg';img.alt='Runner at sunset';img.className='hero-photo';
+  h.insertBefore(img,h.firstChild);
+});
+/* ---------- flow ---------- */
+$('#splash').onclick=boot;setTimeout(()=>$('#splash').classList.contains('on')&&boot(),3000);
+function boot(){const u=DB.users[DB.session];if(u)enter(DB.session);else if(Object.keys(DB.users).length)showLogin();else startOnb()}
+function enter(id){DB.session=id;U=DB.users[id];save();show('app');go(0);chk();applyLanguage()}
+function showLogin(){$('#lu').innerHTML=Object.keys(DB.users).map(i=>`<option value="${i}">${esc(DB.users[i].name)}</option>`).join('');show('login')}
+$('#lg').onclick=async()=>{const id=$('#lu').value,u=DB.users[id];if(u.pin&&await hash(u.name+':'+$('#lp').value.trim())!==u.pin)return toast('الرمز غير صحيح');$('#lp').value='';enter(id)};
+$('#lnew').onclick=()=>startOnb();
+
+let ob;
+function startOnb(){ob={step:0,maxKm:5,remOn:true,remTime:'06:00',mins:45,tips:[]};show('onb');renderOb()}
+const tipsHtml=sel=>TIPS.map((t,i)=>`<label class="tip"><input type="checkbox" data-i="${i}" ${sel.includes(i)?'checked':''}><span>${t}</span></label>`).join('');
+const permTxt=()=>!('Notification' in window)?'غير مدعوم في هذا المتصفح':({granted:'مسموح ✓',denied:'مرفوض، فعّله من إعدادات المتصفح',default:'لم يُطلب الإذن بعد'})[Notification.permission];
+function askPerm(){if(!('Notification' in window))return toast('متصفحك لا يدعم التنبيهات');Notification.requestPermission().then(r=>{toast(r=='granted'?'تم السماح بالتنبيهات ✓':'لم يُسمح بالتنبيهات');const e=$('#permSt');if(e)e.textContent=permTxt()})}
+function renderOb(){
+  const s=ob.step;let h='';
+  $('#dots').innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<=s?'on':''}"></i>`).join('');
+  if(s==0)h=`<h2>ما أقصى مسافة تجريها يومياً؟</h2><div class="opts">`+[3,5,10,15,21,42].map(v=>`<button class="opt ${ob.maxKm==v?'sel':''}" data-v="${v}">${v} كم${v==21?'<small>نصف ماراثون</small>':v==42?'<small>ماراثون كامل</small>':''}</button>`).join('')+`</div>`;
+  if(s==1)h=`<h2>أي ساعة تفضّل أن نذكّرك فيها بالتمرين؟</h2><input type="time" id="rt" value="${ob.remTime}"><label class="sw"><input type="checkbox" id="ron" ${ob.remOn?'checked':''}>فعّل التذكير اليومي</label><button class="btn ghost" id="perm" style="width:100%">اسمح لنا بإرسال التذكيرات</button><p class="hint" id="permSt">${permTxt()}</p>`;
+  if(s==2)h=`<h2>كم يستغرق الجري منك يومياً؟</h2><div class="big" id="rgv">${fm(ob.mins)}</div><input type="range" id="rg" min="10" max="360" step="5" value="${ob.mins}"><div style="display:flex;justify-content:space-between"><small>10 دقائق</small><small>6 ساعات</small></div>`;
+  if(s==3)h=`<h2>أهم النصائح التي يجب اتباعها</h2><div class="pillars"><span>التدرّج</span><span>التغذية والماء</span><span>الراحة</span><span>الاستمرارية</span></div><p class="hint">اختر ما تلتزم به:</p>${tipsHtml(ob.tips)}`;
+  if(s==4)h=`<h2>احفظ تقدمك بحساب</h2><label>اسمك<input type="text" id="an" maxlength="30"></label><label>رمز سري (4 إلى 8 أرقام)<input type="password" id="ap" inputmode="numeric" maxlength="8"></label><button class="btn" id="mk" style="width:100%">إنشاء الحساب وبدء الرحلة</button><button class="lnk" id="guest">المتابعة كضيف (بدون رمز)</button><p class="hint">الحساب محفوظ على هذا الجهاز فقط.</p>`;
+  $('#obBody').innerHTML=h;
+  $('#next').style.display=s==4?'none':'';$('#prev').style.visibility=s==0?'hidden':'visible';
+  $$('.opt').forEach(b=>b.onclick=()=>{ob.maxKm=+b.dataset.v;renderOb()});
+  if(s==1){$('#rt').onchange=e=>ob.remTime=e.target.value;$('#ron').onchange=e=>ob.remOn=e.target.checked;$('#perm').onclick=askPerm}
+  if(s==2)$('#rg').oninput=e=>{ob.mins=+e.target.value;$('#rgv').textContent=fm(ob.mins)};
+  if(s==3)$$('#obBody .tip input').forEach(c=>c.onchange=()=>{const i=+c.dataset.i;ob.tips=c.checked?ob.tips.concat(i):ob.tips.filter(x=>x!==i)});
+  if(s==4){$('#mk').onclick=()=>mkAcc(false);$('#guest').onclick=()=>mkAcc(true)}
+}
+$('#next').onclick=()=>{ob.step++;renderOb()};$('#prev').onclick=()=>{ob.step--;renderOb()};
+async function mkAcc(guest){
+  let name='ضيف',pin='';
+  if(!guest){name=$('#an').value.trim();pin=$('#ap').value.trim();if(!name)return toast('اكتب اسمك');if(!/^\d{4,8}$/.test(pin))return toast('الرمز من 4 إلى 8 أرقام')}
+  const id='u'+Date.now();
+  DB.users[id]={name,pin:pin?await hash(name+':'+pin):'',p:{maxKm:ob.maxKm,remOn:ob.remOn,remTime:ob.remTime,mins:ob.mins,tips:ob.tips,goal:Math.max(1,Math.round(ob.maxKm*1.2)/2)},days:{}};
+  enter(id);
+}
+
+/* ---------- tabs ---------- */
+function go(n){$$('.tab').forEach((t,i)=>t.classList.toggle('on',i==n));$$('#bar button').forEach((b,i)=>b.classList.toggle('on',i==n));if(n==0)initMap();if(n==1)renderTrack();if(n==2)renderCoach();if(n==3)renderAchievements();if(n==4)renderSet();applyLanguage()}
+$$('#bar button').forEach(b=>b.onclick=()=>go(+b.dataset.n));
+
+/* ---------- 1) measure ---------- */
+let map,pts=[],lines=[],mode='foot',rid=0,last=0;
+function initMap(){
+  if(map)return setTimeout(()=>map.invalidateSize(),60);
+  if(typeof L==='undefined'){$('#map').innerHTML='<p class="hint" style="padding:90px 20px;text-align:center">الخريطة تحتاج اتصالاً بالإنترنت عند أول تحميل.</p>';return}
+  map=L.map('map',{zoomControl:false}).setView([35,38.5],7);
+  const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'});
+  const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap'});
+  L.control.layers({'خريطة':osm,'قمر صناعي':sat,'تضاريس':topo}).addTo(map);
+  L.control.zoom({position:'topright'}).addTo(map);
+  map.on('click',e=>{$('#sres').style.display='none';addPt(e.latlng)});
+  paint([],0);setTimeout(()=>map.invalidateSize(),60);
+}
+const ic=n=>L.divIcon({className:'',iconSize:[28,28],iconAnchor:[14,14],html:`<div class="mk">${n}</div>`});
+function addPt(ll){
+  const m=L.marker(ll,{draggable:true,icon:ic(pts.length+1)}).addTo(map),p={m};pts.push(p);
+  m.on('dragend',calc);
+  m.on('click',()=>{if(confirm('حذف هذه النقطة؟')){map.removeLayer(m);pts.splice(pts.indexOf(p),1);pts.forEach((q,i)=>q.m.setIcon(ic(i+1)));calc()}});
+  calc();
+}
+function paint(legs,total,note){
+  last=total;$('#tot').textContent=km(total/1000)+' كم';$('#note').textContent=note||'';$('#cnt').textContent=pts.length;
+  $('#legs').innerHTML=legs.map((d,i)=>`<div><span>${i+1} ← ${i+2}</span><b>${km(d/1000)} كم</b></div>`).join('')||'<p class="hint">اضغط على الخريطة لإضافة نقاط بلا حد أقصى. اسحب النقطة لتعديلها.</p>';
+}
+function calc(){
+  const id=++rid;lines.forEach(l=>map.removeLayer(l));lines=[];
+  const ll=pts.map(p=>p.m.getLatLng()),legs=[];let total=0;
+  for(let i=1;i<ll.length;i++){const d=ll[i-1].distanceTo(ll[i]);legs.push(d);total+=d}
+  if(ll.length>1)lines.push(L.polyline(ll,{color:'#d9b36a',weight:mode=='line'?4:2,dashArray:mode=='line'?null:'5 7'}).addTo(map));
+  paint(legs,total,mode=='line'?'مسافة بخط مستقيم':'');
+  if(ll.length<2||mode=='line')return;
+  paint(legs,total,'جارٍ حساب المسار...');
+  const prof=mode=='foot'?'routed-foot/route/v1/foot':'routed-car/route/v1/driving';
+  fetch(`https://routing.openstreetmap.de/${prof}/${ll.map(p=>p.lng+','+p.lat).join(';')}?overview=full&geometries=geojson`).then(r=>r.json()).then(j=>{
+    if(id!==rid)return;
+    if(!j.routes||!j.routes[0])return paint(legs,total,'لا يوجد مسار معروف، تظهر المسافة المستقيمة');
+    const rt=j.routes[0];lines.push(L.geoJSON(rt.geometry,{style:{color:'#3ea6ff',weight:5,opacity:.9}}).addTo(map));
+    paint(rt.legs.map(l=>l.distance),rt.distance,mode=='foot'?'بالمسار (مشي/جري)':'بالطريق (سيارة)');
+  }).catch(()=>{if(id===rid)paint(legs,total,'تعذّر الاتصال، تظهر المسافة المستقيمة')});
+}
+$$('.modes button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$('.modes button').forEach(x=>x.classList.toggle('on',x==b));if(map)calc()});
+$('#undo').onclick=()=>{const p=pts.pop();if(p){map.removeLayer(p.m);calc()}};
+$('#clr').onclick=()=>{pts.forEach(p=>map.removeLayer(p.m));pts=[];calc()};
+$('#me').onclick=()=>{if(!map)return;navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const l=L.latLng(p.coords.latitude,p.coords.longitude);map.setView(l,15);addPt(l)},()=>toast('اسمح باستخدام الموقع'),{enableHighAccuracy:true,timeout:15000}):toast('الموقع غير مدعوم')};
+$('#setg').onclick=()=>{if(last<100)return toast('ارسم مساراً أولاً');U.p.goal=Math.round(last/10)/100;save();toast('صار هدف اليوم '+U.p.goal+' كم')};
+$('#grab').onclick=()=>$('#sheet').classList.toggle('min');
+function search(){
+  const q=$('#q').value.trim();if(!q||!map)return;const b=$('#sres');b.style.display='block';b.innerHTML='<div>جارٍ البحث...</div>';
+  fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=ar&q='+encodeURIComponent(q)).then(r=>r.json()).then(l=>{
+    b.innerHTML='';if(!l.length)return b.innerHTML='<div>لا نتائج. جرّب اسماً آخر.</div>';
+    l.forEach(it=>{const d=document.createElement('div');d.textContent=it.display_name;d.onclick=()=>{b.style.display='none';const ll=L.latLng(+it.lat,+it.lon);map.setView(ll,14);addPt(ll)};b.appendChild(d)});
+  }).catch(()=>b.innerHTML='<div>تعذّر البحث. تحقق من الإنترنت.</div>');
+}
+$('#go').onclick=search;$('#q').onkeydown=e=>{if(e.key=='Enter')search()};
+
+/* ---------- 2) tracking ---------- */
+let cal=new Date();cal.setDate(1);
+function streaks(){
+  const ks=Object.keys(U.days).filter(k=>U.days[k].done).sort();let best=0,run=0,prev=null;
+  ks.forEach(k=>{const d=pd(k);run=prev&&Math.round((d-prev)/864e5)==1?run+1:1;if(run>best)best=run;prev=d});
+  let cur=0;const c=new Date();c.setHours(0,0,0,0);if(!(U.days[dk(c)]&&U.days[dk(c)].done))c.setDate(c.getDate()-1);
+  while(U.days[dk(c)]&&U.days[dk(c)].done){cur++;c.setDate(c.getDate()-1)}
+  return{best,cur,total:ks.length};
+}
+function renderTrack(){
+  const t=dk(new Date()),d=U.days[t];
+  $('#gv').textContent=km(U.p.goal);
+  $('#gs').innerHTML=d?(d.done?`<span class="pill y">أنجزت ${km(d.km)} كم</span>`:'<span class="pill r">لم تنجز اليوم</span>'):'<span class="pill">لم تُسجَّل بعد</span>';
+  $('#strk').textContent=streaks().cur;
+  const y=cal.getFullYear(),m=cal.getMonth(),first=(new Date(y,m,1).getDay()+1)%7,n=new Date(y,m+1,0).getDate();
+  $('#cm').textContent=MONTHS[m]+' '+y;
+  let h=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة'].map(x=>`<b>${x}</b>`).join('')+'<i></i>'.repeat(first),ok=0,no=0;
+  for(let i=1;i<=n;i++){const k=dk(new Date(y,m,i)),e=U.days[k];let c='';if(e){if(e.done){c='y';ok++}else{c='r';no++}}if(k>t)c+=' f';if(k==t)c+=' t';
+    h+=`<button class="d ${c}" data-k="${k}">${i}${e&&e.done&&e.km?`<small>${km(e.km)}</small>`:''}</button>`}
+  $('#grid').innerHTML=h;$('#cs').textContent=ok+' منجز · '+no+' فائت';
+  renderAdvancedStats();
+}
+$('#grid').onclick=e=>{const b=e.target.closest('.d');if(b)openDay(b.dataset.k)};
+$('#cp').onclick=()=>{cal.setMonth(cal.getMonth()-1);renderTrack()};$('#cn').onclick=()=>{cal.setMonth(cal.getMonth()+1);renderTrack()};
+$('#gm').onclick=()=>{U.p.goal=Math.max(.5,Math.round((U.p.goal-.5)*10)/10);save();renderTrack()};
+$('#gp').onclick=()=>{U.p.goal=Math.round((U.p.goal+.5)*10)/10;save();renderTrack()};
+$('#logT').onclick=()=>openDay(dk(new Date()));
+function openDay(k,pre){
+  const e=U.days[k]||{},dt=pd(k),kv=pre?pre.km:(e.km||U.p.goal),mv=pre?pre.min:(e.min||U.p.mins);
+  $('#mbox').innerHTML=`<h3>${dt.getDate()} ${MONTHS[dt.getMonth()]}</h3><label>المسافة (كم)<input id="mk1" type="number" step="0.1" min="0" value="${kv}"></label><label>المدة (دقيقة)<input id="mm1" type="number" min="0" value="${mv}"></label><div class="row"><button class="btn y" id="md">أنجزت ✓</button><button class="btn r" id="mn">لم أنجز ✗</button></div><button class="lnk" id="mc">مسح تسجيل هذا اليوم</button><button class="lnk" id="mx">إغلاق</button>`;
+  $('#modal').classList.add('on');
+  const done=v=>{if(v==null)delete U.days[k];else U.days[k]=v;save();$('#modal').classList.remove('on');renderTrack();if($('#setTab').classList.contains('on'))renderSet()};
+  $('#md').onclick=()=>done({done:true,km:Math.max(0,+$('#mk1').value||0),min:Math.max(0,+$('#mm1').value||0)});
+  $('#mn').onclick=()=>done({done:false,km:0,min:0});
+  $('#mc').onclick=()=>done(null);$('#mx').onclick=()=>$('#modal').classList.remove('on');
+}
+$('#modal').onclick=e=>{if(e.target.id=='modal')e.target.classList.remove('on')};
+let run=null;
+function updRun(){
+  const s=Math.floor((Date.now()-run.t0)/1000),m=Math.floor(s/60);
+  $('#rt1').textContent=('0'+m).slice(-2)+':'+('0'+s%60).slice(-2);$('#rd').textContent=km(run.dist/1000);
+  if(run.dist>50){const sp=s/(run.dist/1000);$('#rp').textContent=Math.floor(sp/60)+':'+('0'+Math.min(59,Math.round(sp%60))).slice(-2)}
+}
+$('#runB').onclick=()=>{
+  if(run)return;if(!navigator.geolocation)return toast('الموقع غير مدعوم');
+  run={dist:0,t0:Date.now(),last:null};$('#runp').hidden=false;updRun();
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
+  run.w=navigator.geolocation.watchPosition(p=>{if(p.coords.accuracy>40)return;const c=[p.coords.latitude,p.coords.longitude];if(!run.last)run.last=c;else{const d=hav(run.last,c);if(d>3&&d<200){run.dist+=d;run.last=c}}},()=>toast('اسمح باستخدام الموقع'),{enableHighAccuracy:true,maximumAge:0});
+  run.iv=setInterval(updRun,1000);
+};
+$('#runS').onclick=()=>{
+  if(!run)return;navigator.geolocation.clearWatch(run.w);clearInterval(run.iv);const r=run;run=null;$('#runp').hidden=true;
+  openDay(dk(new Date()),{km:Math.round(r.dist/10)/100,min:Math.max(1,Math.round((Date.now()-r.t0)/60000))});
+};
+
+
+/* ---------- Aljary Pro: analytics, coach and achievements ---------- */
+function allRuns(){
+  return Object.keys(U.days||{}).filter(k=>U.days[k]&&U.days[k].done).sort().map(k=>({date:k,km:Number(U.days[k].km)||0,min:Number(U.days[k].min)||0}));
+}
+function sumRange(days){
+  const from=new Date();from.setHours(0,0,0,0);from.setDate(from.getDate()-days+1);
+  return allRuns().filter(r=>pd(r.date)>=from);
+}
+function renderAdvancedStats(){
+  const el=$('#advancedStats');if(!el)return;
+  const week=sumRange(7),month=sumRange(30),total=allRuns();
+  const wk=week.reduce((s,r)=>s+r.km,0),mo=month.reduce((s,r)=>s+r.km,0);
+  const mins=week.reduce((s,r)=>s+r.min,0),avg=week.length?wk/week.length:0;
+  const pace=week.filter(r=>r.km>0&&r.min>0);
+  const avgPace=pace.length?pace.reduce((s,r)=>s+r.min/r.km,0)/pace.length:0;
+  const bars=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(6-i));const k=dk(d);return {label:LANG==='ar'?['ح','ن','ث','ر','خ','ج','س'][d.getDay()]:['S','M','T','W','T','F','S'][d.getDay()],v:(U.days[k]&&U.days[k].done)?Number(U.days[k].km)||0:0}});
+  const max=Math.max(1,...bars.map(x=>x.v));
+  el.innerHTML=`<div class="pro-head"><h3>${tr('إحصائيات متقدمة','Advanced statistics')}</h3><span class="pro-chip">${tr('آخر 7 أيام','Last 7 days')}</span></div>
+    <div class="pro-grid">
+      <div class="pro-stat"><small>${tr('مسافة الأسبوع','Weekly distance')}</small><b>${km(wk)} km</b></div>
+      <div class="pro-stat"><small>${tr('مسافة الشهر','Monthly distance')}</small><b>${km(mo)} km</b></div>
+      <div class="pro-stat"><small>${tr('عدد التمارين','Runs')}</small><b>${week.length}</b></div>
+      <div class="pro-stat"><small>${tr('متوسط الوتيرة','Avg. pace')}</small><b>${avgPace?avgPace.toFixed(1)+' min/km':'—'}</b></div>
+    </div>
+    <div style="margin-top:16px"><b>${tr('نشاطك خلال الأسبوع','Your weekly activity')}</b><div class="pro-chart">${bars.map(x=>`<div class="pro-bar" title="${x.v} km" style="height:${Math.max(5,x.v/max*92)}px"><small>${x.label}</small></div>`).join('')}</div></div>
+    <p class="pro-muted">${tr('وقت الجري المسجّل هذا الأسبوع:','Recorded running time this week:')} ${mins} ${tr('دقيقة','min')} · ${tr('متوسط المسافة لكل تمرين:','Average distance per run:')} ${km(avg)} km</p>`;
+}
+function coachAdvice(){
+  const recent=sumRange(7),prevFrom=new Date();prevFrom.setHours(0,0,0,0);prevFrom.setDate(prevFrom.getDate()-13);
+  const prevTo=new Date();prevTo.setHours(0,0,0,0);prevTo.setDate(prevTo.getDate()-7);
+  const previous=allRuns().filter(r=>pd(r.date)>=prevFrom&&pd(r.date)<prevTo);
+  const recentKm=recent.reduce((s,r)=>s+r.km,0),prevKm=previous.reduce((s,r)=>s+r.km,0);
+  if(!recent.length)return {title:tr('ابدأ بخطوة بسيطة','Start with a simple step'),body:tr('سجّل أول تمرين لك، ثم سيقترح المدرب أهدافاً أسبوعية بناءً على نشاطك. ابدأ بوتيرة مريحة وخذ أيام راحة.','Log your first run and the coach can suggest weekly goals based on your activity. Start comfortably and include rest days.'),target:Math.max(1,Math.min(3,Number(U.p.goal)||2))};
+  if(prevKm>0&&recentKm>prevKm*1.25)return {title:tr('حافظ على التدرّج','Keep your progress gradual'),body:tr('نشاطك أعلى بوضوح من الأسبوع السابق. لا ترفع الحمل بسرعة؛ حافظ على وتيرة مريحة وخذ وقتاً كافياً للتعافي.','Your activity is noticeably higher than last week. Avoid increasing training load too quickly; keep a comfortable pace and allow recovery.'),target:recentKm};
+  return {title:tr('استمر بإيقاع ثابت','Build a steady routine'),body:tr('أنت تسجّل نشاطاً جيداً. وزّع الجري على أيام الأسبوع، واجعل بعض التمارين سهلة، ولا تتردد في أخذ يوم راحة.','You are recording activity. Spread runs across the week, keep some sessions easy, and take a rest day when needed.'),target:Math.max(1,Math.round((recentKm||U.p.goal)*1.05*10)/10)};
+}
+function renderCoach(){
+  const a=coachAdvice(),recent=sumRange(7),done=recent.length;
+  const goal=Math.max(1,Number(U.p.goal)||2),pct=Math.min(100,Math.round((recent.reduce((s,r)=>s+r.km,0)/goal/3)*100));
+  $('#coachBody').innerHTML=`<div class="hero mini"><h1 class="ttl">${tr('مدربك الذكي','Your smart coach')}<small>${tr('خطوات صغيرة، تقدم مستمر','Small steps, steady progress')}</small></h1></div>
+    <div class="pro-card"><span class="pro-chip">AI COACH</span><h2 style="margin:9px 0">${a.title}</h2><p class="pro-muted">${a.body}</p>
+      <div class="pro-grid"><div class="pro-stat"><small>${tr('تمارين هذا الأسبوع','Runs this week')}</small><b>${done}</b></div><div class="pro-stat"><small>${tr('هدفك اليومي','Daily goal')}</small><b>${km(goal)} km</b></div></div>
+    </div>
+    <div class="pro-card"><h3>${tr('خطة مقترحة للأسبوع','Suggested weekly plan')}</h3>
+      ${[tr('اليوم 1: جري مريح أو مشي','Day 1: Easy run or walk'),tr('اليوم 2: راحة أو حركة خفيفة','Day 2: Rest or light movement'),tr('اليوم 3: جري مريح','Day 3: Easy run'),tr('اليوم 4: راحة','Day 4: Rest'),tr('اليوم 5: جري حسب قدرتك','Day 5: Run at your own pace'),tr('اليوم 6: مشي خفيف','Day 6: Easy walk'),tr('اليوم 7: راحة ومراجعة التقدم','Day 7: Rest and review')].map((x,i)=>`<div class="pro-ach"><div class="pro-medal">${i===1||i===3||i===6?'☁️':'🏃'}</div><div>${x}<div class="pro-muted">${i===1||i===3||i===6?tr('استشفاء','Recovery'):tr('اختر مدة ومسافة مريحتين لك','Choose a comfortable duration and distance')}</div></div></div>`).join('')}
+    </div><div class="pro-card"><h3>${tr('تذكير من المدرب','Coach reminder')}</h3><p class="pro-muted">${tr('هذه إرشادات عامة وليست تشخيصاً طبياً. أوقف التمرين إذا شعرت بألم أو دوخة، واطلب مساعدة شخص بالغ أو مختص عند الحاجة.','This is general guidance, not medical advice. Stop exercising if you feel pain or dizzy, and seek help from a trusted adult or professional when needed.')}</p></div>`;
+}
+function achievementList(){
+ const runs=allRuns(),dist=runs.reduce((s,r)=>s+r.km,0),st=streaks();
+ return [
+  {icon:'👟',ar:'أول تمرين',en:'First run',descAr:'سجّل تمرينك الأول',descEn:'Log your first run',ok:runs.length>=1},
+  {icon:'🔥',ar:'ثلاثة تمارين',en:'Three runs',descAr:'أكمل 3 تمارين',descEn:'Complete 3 runs',ok:runs.length>=3},
+  {icon:'🏅',ar:'عشرة تمارين',en:'Ten runs',descAr:'أكمل 10 تمارين',descEn:'Complete 10 runs',ok:runs.length>=10},
+  {icon:'🌍',ar:'10 كيلومترات',en:'10 kilometers',descAr:'اجمع 10 كم إجمالاً',descEn:'Reach 10 km total',ok:dist>=10},
+  {icon:'🚀',ar:'50 كيلومتراً',en:'50 kilometers',descAr:'اجمع 50 كم إجمالاً',descEn:'Reach 50 km total',ok:dist>=50},
+  {icon:'📅',ar:'استمرارية',en:'Consistency',descAr:'حافظ على سلسلة 3 أيام',descEn:'Reach a 3-day streak',ok:st.best>=3},
+  {icon:'💎',ar:'أسبوع نشيط',en:'Active week',descAr:'سجّل 5 أيام نشاط',descEn:'Log activity on 5 days',ok:sumRange(7).length>=5}
+ ];
+}
+function renderAchievements(){
+ const a=achievementList(),earned=a.filter(x=>x.ok).length;
+ $('#achBody').innerHTML=`<div class="pro-head"><h2>${tr('إنجازاتك','Your achievements')}</h2><span class="pro-chip">${earned}/${a.length} ${tr('مفتوحة','unlocked')}</span></div>
+ <div class="pro-card"><div class="pro-grid"><div class="pro-stat"><small>${tr('الشارات المفتوحة','Badges unlocked')}</small><b>${earned}</b></div><div class="pro-stat"><small>${tr('إجمالي المسافة','Total distance')}</small><b>${km(allRuns().reduce((s,r)=>s+r.km,0))} km</b></div></div><div class="pro-progress"><i style="width:${earned/a.length*100}%"></i></div></div>
+ <div class="pro-card">${a.map(x=>`<div class="pro-ach ${x.ok?'':'locked'}"><div class="pro-medal">${x.ok?x.icon:'🔒'}</div><div><b>${LANG==='ar'?x.ar:x.en}</b><div class="pro-muted">${LANG==='ar'?x.descAr:x.descEn}</div></div><span class="pro-chip">${x.ok?tr('مكتسب','Earned'):tr('مقفل','Locked')}</span></div>`).join('')}</div>`;
+}
+
+/* ---------- 3) settings ---------- */
+function sumDays(n){const lim=new Date();lim.setHours(0,0,0,0);lim.setDate(lim.getDate()-n+1);let s=0;for(const k in U.days){const d=U.days[k];if(d.done&&pd(k)>=lim)s+=d.km||0}return s}
+function renderSet(){
+  const p=U.p,st=streaks();
+  $('#setBody').innerHTML=`
+  <div class="card"><h3>${tr('اللغة / Language','Language')}</h3><div class="lang-toggle"><button class="btn ${LANG==='ar'?'':'ghost'}" id="langAr">العربية</button><button class="btn ${LANG==='en'?'':'ghost'}" id="langEn">English</button></div></div>
+  <div class="card"><div class="who"><div class="av">${esc(U.name[0]||'؟')}</div><div><b>${esc(U.name)}</b><br><small>${U.pin?'حساب محمي برمز':'حساب ضيف'}</small></div></div><button class="btn ghost" id="lo" style="width:100%">تسجيل الخروج</button></div>
+  <div class="card"><h3>إنجازاتك</h3><div class="stats">
+    <div><small>آخر أسبوع</small><b>${km(sumDays(7))} كم</b></div><div><small>آخر شهر</small><b>${km(sumDays(30))} كم</b></div><div><small>آخر سنة</small><b>${km(sumDays(365))} كم</b></div>
+    <div><small>أقصى أيام متتالية</small><b>${st.best}</b></div><div><small>السلسلة الحالية</small><b>${st.cur}</b></div><div><small>مجموع الأيام المنجزة</small><b>${st.total}</b></div></div></div>
+  <div class="card"><h3>تفضيلاتي</h3>
+    <label>أقصى مسافة أجريها يومياً<select data-p="maxKm" data-n="1">${[3,5,10,15,21,42].map(v=>`<option ${p.maxKm==v?'selected':''} value="${v}">${v} كم</option>`).join('')}</select></label>
+    <label>هدف اليوم (كم)<input type="number" step="0.5" min="0.5" data-p="goal" data-n="1" value="${p.goal}"></label>
+    <label>مدة الجري يومياً: <b id="mv" style="color:var(--gold)">${fm(p.mins)}</b><input type="range" min="10" max="360" step="5" data-p="mins" data-n="1" value="${p.mins}"></label>
+    <label class="sw"><input type="checkbox" data-p="remOn" ${p.remOn?'checked':''}>تذكير يومي</label>
+    <label>وقت التذكير<input type="time" data-p="remTime" value="${p.remTime}"></label>
+    <div class="btns"><button class="btn ghost" id="perm">السماح بالتنبيهات</button><button class="btn ghost" id="ics">أضِف التذكير لتقويم هاتفي</button></div>
+    <p class="hint">التنبيهات: <span id="permSt">${permTxt()}</span>. تصل التنبيهات عندما يكون التطبيق مفتوحاً أو في الخلفية. للتذكير المضمون استعمل زر التقويم.</p></div>
+  <div class="card"><h3>نصائح ألتزم بها</h3><div id="tipsC">${tipsHtml(p.tips)}</div></div>
+  <div class="card"><h3>النسخ الاحتياطي</h3><div class="btns"><button class="btn ghost" id="ex">تصدير بياناتي</button><button class="btn ghost" id="im">استيراد نسخة</button><button class="btn r" id="del" style="flex-basis:100%">حذف كل سجلاتي</button></div></div>`;
+  $('#langAr').onclick=()=>{LANG='ar';localStorage.setItem('aj_lang',LANG);go(4)};
+  $('#langEn').onclick=()=>{LANG='en';localStorage.setItem('aj_lang',LANG);go(4)};
+  $('#lo').onclick=()=>{DB.session=null;U=null;save();showLogin()};
+  $('#perm').onclick=askPerm;$('#ics').onclick=ics;
+  $('#ex').onclick=()=>dl('aljary-backup.json',JSON.stringify({p:U.p,days:U.days}),'application/json');
+  $('#im').onclick=()=>$('#file').click();
+  $('#del').onclick=()=>{if(confirm('حذف كل أيام التتبع؟ لا يمكن التراجع.')){U.days={};save();renderSet()}};
+  $('#tipsC').onchange=e=>{const i=+e.target.dataset.i;U.p.tips=e.target.checked?U.p.tips.concat(i):U.p.tips.filter(x=>x!==i);save()};
+}
+$('#setBody').addEventListener('input',e=>{if(e.target.dataset.p=='mins')$('#mv').textContent=fm(+e.target.value)});
+$('#setBody').addEventListener('change',e=>{const k=e.target.dataset.p;if(!k)return;const t=e.target;U.p[k]=t.type=='checkbox'?t.checked:(t.dataset.n?+t.value:t.value);save()});
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const j=JSON.parse(t);Object.assign(U.p,j.p||{});Object.assign(U.days,j.days||{});save();renderSet();toast('تم الاستيراد ✓')}catch(x){toast('ملف غير صالح')}});e.target.value=''};
+function dl(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()}
+function ics(){
+  const [h,m]=U.p.remTime.split(':'),s=dk(new Date()).replace(/-/g,'')+'T'+h+m+'00';
+  dl('aljary-reminder.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Aljary//AR','BEGIN:VEVENT','UID:aljary-'+Date.now()+'@aljary','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART:'+s,'DURATION:PT'+U.p.mins+'M','RRULE:FREQ=DAILY','SUMMARY:وقت الجري','DESCRIPTION:هدف اليوم '+U.p.goal+' كم','BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:وقت الجري','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n'),'text/calendar');
+}
+
+/* ---------- reminders & PWA ---------- */
+function chk(){
+  if(!U||!U.p.remOn||!('Notification' in window)||Notification.permission!=='granted')return;
+  const n=new Date(),t=dk(n);if(U.p.notified===t||U.days[t])return;
+  const [h,m]=U.p.remTime.split(':');
+  if(n.getHours()*60+n.getMinutes()>=Number(h)*60+Number(m)){U.p.notified=t;save();
+    navigator.serviceWorker.ready.then(r=>r.showNotification('حان وقت الجري 🏃',{body:'هدفك اليوم '+km(U.p.goal)+' كم. هيا ابدأ!',icon:'icon-192.png',badge:'icon-192.png',tag:'aj-'+t}))}
+}
+setInterval(chk,30000);document.addEventListener('visibilitychange',()=>!document.hidden&&chk());
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
